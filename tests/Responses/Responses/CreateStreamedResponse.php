@@ -488,3 +488,35 @@ test('content part events keep reasoning text', function (string $type) {
         ->response->part->text->toBe('Let me think.')
         ->and($response->toArray())->toBe(['event' => $type, 'data' => $attributes]);
 })->with(['response.content_part.added', 'response.content_part.done']);
+
+dataset('events with an optional sequence number', [
+    'response.function_call_arguments.delta' => [['type' => 'response.function_call_arguments.delta', 'delta' => '{"city":', 'item_id' => 'fc_1', 'output_index' => 1]],
+    'response.function_call_arguments.done' => [['type' => 'response.function_call_arguments.done', 'arguments' => '{"city":"Paris"}', 'item_id' => 'fc_1', 'output_index' => 1]],
+    'response.reasoning_summary_part.added' => [['type' => 'response.reasoning_summary_part.added', 'item_id' => 'rs_1', 'output_index' => 0, 'part' => ['text' => '', 'type' => 'summary_text'], 'summary_index' => 0]],
+    'response.reasoning_summary_part.done' => [['type' => 'response.reasoning_summary_part.done', 'item_id' => 'rs_1', 'output_index' => 0, 'part' => ['text' => 'Plan.', 'type' => 'summary_text'], 'summary_index' => 0]],
+    'response.reasoning_summary_text.delta' => [['type' => 'response.reasoning_summary_text.delta', 'delta' => 'Plan', 'item_id' => 'rs_1', 'output_index' => 0, 'summary_index' => 0]],
+    'response.reasoning_summary_text.done' => [['type' => 'response.reasoning_summary_text.done', 'item_id' => 'rs_1', 'output_index' => 0, 'summary_index' => 0, 'text' => 'Plan.']],
+    'response.web_search_call.searching' => [['type' => 'response.web_search_call.searching', 'item_id' => 'ws_1', 'output_index' => 0]],
+    'response.file_search_call.searching' => [['type' => 'response.file_search_call.searching', 'item_id' => 'fs_1', 'output_index' => 0]],
+    'response.code_interpreter_call.interpreting' => [['type' => 'response.code_interpreter_call.interpreting', 'item_id' => 'ci_1', 'output_index' => 0]],
+    'response.code_interpreter_call_code.delta' => [['type' => 'response.code_interpreter_call_code.delta', 'delta' => 'print(', 'item_id' => 'ci_1', 'output_index' => 0]],
+    'response.code_interpreter_call_code.done' => [['type' => 'response.code_interpreter_call_code.done', 'code' => 'print(1)', 'item_id' => 'ci_1', 'output_index' => 0]],
+    'response.output_text.annotation.added' => [['type' => 'response.output_text.annotation.added', 'annotation' => ['end_index' => 5, 'start_index' => 0, 'title' => 'Example', 'type' => 'url_citation', 'url' => 'https://example.com'], 'annotation_index' => 0, 'content_index' => 0, 'item_id' => 'msg_1', 'output_index' => 1]],
+    'error' => [['type' => 'error', 'code' => 'server_error', 'message' => 'The server had an error.', 'param' => null]],
+]);
+
+test('events keep the sequence number needed to resume the stream', function (array $attributes) {
+    $attributes['sequence_number'] = 7;
+
+    $response = CreateStreamedResponse::from([...$attributes, '__meta' => meta()]);
+
+    expect($response->response->sequenceNumber)->toBe(7)
+        ->and($response->toArray())->toEqual(['event' => $attributes['type'], 'data' => $attributes]);
+})->with('events with an optional sequence number');
+
+test('events without a sequence number still parse', function (array $attributes) {
+    $response = CreateStreamedResponse::from([...$attributes, '__meta' => meta()]);
+
+    expect($response->response->sequenceNumber)->toBeNull()
+        ->and($response->toArray())->toEqual(['event' => $attributes['type'], 'data' => $attributes]);
+})->with('events with an optional sequence number');
