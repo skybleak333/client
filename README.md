@@ -380,13 +380,20 @@ $response->toArray(); // ['id' => 'resp_67ccd2bed1ec8190b14f964abc054267', ...]
 
 When you retrieve a Response with stream set to true, the server will emit server-sent events to the client as the Response is generated. All events and their payloads can be found in [OpenAI docs](https://platform.openai.com/docs/api-reference/responses-streaming).
 
+To resume a background response after a dropped connection, pass the sequence number of the last event you handled as `starting_after`.
+
 ```php
+foreach ($client->responses()->createStreamed([...$parameters, 'background' => true, 'store' => true]) as $response) {
+    $lastEvent = $response->response->sequenceNumber ?? $lastEvent;
+    // the connection drops
+}
+
 $stream = $client->responses()->retrieveStreamed('resp_67ccd2bed1ec8190b14f964abc054267', [
-    'starting_after' => '2',
+    'starting_after' => $lastEvent,
 ]);
 
 foreach ($stream as $response) {
-    $response->event; // 'response.created'
+    $response->event; // 'response.reasoning_summary_text.delta'
 }
 ```
 
